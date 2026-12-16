@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier D3E</title>
+<style>
+  :root { --bg:#12101c; --surface:#1c1830; --fg:#ebe8f4; --muted:#9b97b0; --line:#312c4d; --cyan:#00a8d5; --warn:#e0a15a; --late:#e07a72; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 "Segoe UI", sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  .app { min-height: 100vh; }
+  .side { display: none; }
+  .top, .tabbar { display: flex; }
+  .top { position: sticky; top: 0; z-index: 2; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(18,16,28,.95); }
+  .mark { width: 28px; height: 28px; }
+  .main { padding: 20px 16px 96px; max-width: 1100px; }
+  .tabbar { position: fixed; inset: auto 0 0 0; border-top: 1px solid var(--line); background: rgba(18,16,28,.96); }
+  .tabbar button { flex: 1; min-height: 64px; border: 0; background: transparent; color: var(--muted); }
+  .tabbar button.on, .side button.on { color: var(--cyan); }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  .muted { color: var(--muted); }
+  .cyan { color: var(--cyan); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .card, .panel { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; }
+  .stats { display: grid; grid-cols: 3; gap: 8px; margin: 16px 0; }
+  .stats b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .list { display: grid; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; display: none; }
+  .cards { display: grid; gap: 8px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; }
+  tr.click:hover { background: var(--surface); }
+  .dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; margin-right: 6px; }
+  .ATT { background: #d7a7a7; } .E { background: #e4c56a; } .D, .DN { background: #9eb4d6; } .R { background: #e08a78; } .T { background: #8fbf9a; }
+  .late { color: var(--late); } .warn { color: var(--warn); }
+  input, textarea, select { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+  textarea { min-height: 80px; }
+  .btn { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: transparent; padding: 0 14px; }
+  .btn.primary { background: var(--cyan); color: #101018; border-color: var(--cyan); font-weight: 650; }
+  .btn.on { border-color: var(--cyan); color: var(--cyan); }
+  label { display: grid; gap: 4px; font-size: 14px; }
+  .grid2 { display: grid; gap: 10px; }
+  .mono { font-family: ui-monospace, monospace; }
+  @media (min-width: 960px) {
+    .app { display: grid; grid-template-columns: 220px 1fr; }
+    .side { display: flex; flex-direction: column; gap: 8px; padding: 24px 16px; border-right: 1px solid var(--line); }
+    .side button { text-align: left; min-height: 44px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 0 12px; }
+    .side button.on { background: var(--surface); }
+    .top, .tabbar { display: none; }
+    .main { padding: 32px 36px 48px; max-width: none; }
+    table { display: table; }
+    .cards { display: none; }
+    .grid2 { grid-template-columns: 1fr 1fr; }
+    .stats { max-width: 640px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div>
+    <header class="top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><polygon fill="#3a3270" points="16,3 29,29 3,29"/><polygon fill="#00a8d5" points="16,12 22.5,25 9.5,25"/></svg><div><b>Atelier D3E</b><div class="muted" style="font-size:12px">Suivi des réparations</div></div></header>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<nav class="tabbar" id="tabs"></nav>
+<script>
+const LABELS = {ATT:"Attente",E:"Envoyé",D:"Devis",DN:"Devis neuf",R:"Réparation",T:"Terminé"};
+const TYPES = {SAV:"SAV",REE:"Réparation",RR:"Retour"};
+const SEED = [{"num":"26111803","client":"Station des Cèdres","interlocuteur":"Marc A.","famille":"Pompe","marque":"KSB","modele":"Etanorm 065-040","fournisseur":"KSB","statut":"ATT","typeDossier":"SAV","dateEntree":"2026-11-18","puissance":"7,5 kW","rpm":"1450","sn":"KS-441902","demande":"Fuite garniture mécanique","symptome":"Fuite côté accouplement, jeu d'arbre sensible.","alerte":"Garniture en commande, semaine 51","delai":"attente pièce","jalons":{"ATT":"2026-11-18"},"notes":[{"id":"n1","date":"2026-12-02","texte":"KSB confirme la garniture pour la semaine 51. Client prévenu."}],"relances":[]},{"num":"26112504","client":"Minoterie Haute-Rive","interlocuteur":"Julie P.","famille":"Réducteur","marque":"SEW","modele":"R87","fournisseur":"SEW","statut":"E","typeDossier":"REE","dateEntree":"2026-11-25","puissance":"4 kW","demande":"Remise en état après choc sur l'arbre","symptome":"Arbre marqué, denture à contrôler.","jalons":{"ATT":"2026-11-25","E":"2026-11-28"},"notes":[],"relances":[{"id":"r1","type":"F","date":"2026-11-28","txt":"Envoi confirmé."}]},{"num":"26120206","client":"Brasserie du Canal","interlocuteur":"Léa M.","famille":"Variateur","marque":"Siemens","modele":"G120","fournisseur":"Siemens","statut":"D","typeDossier":"SAV","dateEntree":"2026-12-02","puissance":"11 kW","sn":"SI-G120-7781","demande":"Défaut F30054, ne redémarre plus","symptome":"Carte puissance suspecte.","jalons":{"ATT":"2026-12-02","E":"2026-12-04","D":"2026-12-08"},"notes":[{"id":"n2","date":"2026-12-08","texte":"Devis 1 840 € HT transmis."}],"relances":[]},{"num":"26112802","client":"Scierie des Ormes","interlocuteur":"Hugo R.","famille":"Moteur","marque":"Leroy-Somer","modele":"LS 132 M","fournisseur":"Leroy-Somer","statut":"R","typeDossier":"REE","dateEntree":"2026-11-28","puissance":"7,5 kW","rpm":"1450","sn":"LS-132-88421","demande":"Rebobinage après défaut d'isolement","symptome":"Isolement stator 0,2 MΩ.","delai":"3 semaines","jalons":{"ATT":"2026-11-28","E":"2026-12-01","D":"2026-12-03","R":"2026-12-09"},"notes":[{"id":"n3","date":"2026-12-09","texte":"Stator déposé, cuivre commandé."}],"relances":[{"id":"r2","type":"F","date":"2026-12-09","txt":"Lancement confirmé."}]},{"num":"26121001","client":"Papeterie Lumia","interlocuteur":"Inès C.","famille":"Pompe","marque":"Grundfos","modele":"NB 40","fournisseur":"Grundfos","statut":"ATT","typeDossier":"SAV","dateEntree":"2026-12-10","puissance":"2,2 kW","demande":"Débit faible, bruit de cavitation","symptome":"Roue marquée.","jalons":{"ATT":"2026-12-10"},"notes":[],"relances":[]},{"num":"26121407","client":"Coop laitière du Val","interlocuteur":"Paul D.","famille":"Moteur","marque":"WEG","modele":"W22","fournisseur":"WEG","statut":"ATT","typeDossier":"RR","dateEntree":"2026-12-14","puissance":"15 kW","rpm":"1460","sn":"WG-15-22091","demande":"Retour sous garantie, échauffement palier avant","symptome":"Palier avant chaud après 2 h.","jalons":{"ATT":"2026-12-14"},"notes":[],"relances":[]},{"num":"26120505","client":"Carrière Blanche","interlocuteur":"Nadia K.","famille":"Moteur","marque":"ABB","modele":"M3BP","fournisseur":"ABB","statut":"DN","typeDossier":"REE","dateEntree":"2026-12-05","puissance":"22 kW","rpm":"1475","demande":"Remplacement moteur broyeur — devis neuf","delai":"6 semaines","jalons":{"ATT":"2026-12-05","E":"2026-12-06","DN":"2026-12-09"},"notes":[{"id":"n4","date":"2026-12-09","texte":"Offre neuf envoyée."}],"relances":[]},{"num":"26110508","client":"Atelier Helix","interlocuteur":"Yan B.","famille":"Variateur","marque":"Schneider","modele":"ATV630","fournisseur":"Schneider","statut":"T","typeDossier":"SAV","dateEntree":"2026-11-05","puissance":"15 kW","sn":"ATV-630-1190","demande":"Perte de phase, voyant rouge au démarrage","jalons":{"ATT":"2026-11-05","E":"2026-11-07","D":"2026-11-12","R":"2026-11-18","T":"2026-11-26"},"notes":[{"id":"n5","date":"2026-11-26","texte":"Renvoyé et remis en service."}],"relances":[]},{"num":"26120109","client":"Verrerie du Pont","interlocuteur":"Chloé F.","famille":"Moteur","marque":"Nidec","modele":"Leroy série","fournisseur":"Nidec","statut":"E","typeDossier":"REE","dateEntree":"2026-12-01","puissance":"5,5 kW","rpm":"1440","sn":"ND-55-31002","demande":"Roulement arrière bruyant, à expertiser","jalons":{"ATT":"2026-12-01","E":"2026-12-03"},"notes":[],"relances":[]},{"num":"26120911","client":"Fromagerie Plateau","interlocuteur":"Éric V.","famille":"Pompe","marque":"KSB","modele":"Etabloc","fournisseur":"KSB","statut":"E","typeDossier":"SAV","dateEntree":"2026-12-09","puissance":"3 kW","demande":"Ne tient plus la pression en fin de cycle","jalons":{"ATT":"2026-12-09","E":"2026-12-11"},"notes":[],"relances":[{"id":"r3","type":"F","date":"2026-12-11","txt":"Accusé de réception KSB."}]},{"num":"26102004","client":"Papeterie Lumia","interlocuteur":"Inès C.","famille":"Moteur","marque":"ABB","modele":"M2BAX","fournisseur":"ABB","statut":"T","typeDossier":"REE","dateEntree":"2026-10-20","puissance":"11 kW","rpm":"1465","demande":"Rebobinage moteur pompe à vide","jalons":{"ATT":"2026-10-20","E":"2026-10-22","D":"2026-10-24","R":"2026-10-28","T":"2026-11-12"},"notes":[{"id":"n6","date":"2026-11-12","texte":"Contrôlé au démarrage. Clos."}],"relances":[]}];
+const KEY = "atelier-d3e-pages";
+let view = "jour", selected = null, filter = "open", q = "";
+let db = load();
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s) && s.length) return s; } catch(e) {} return structuredClone(SEED); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+function today(){ const n=new Date(); return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0"); }
+function age(iso){ const [y,m,d]=iso.split("-").map(Number); return Math.round((new Date().setHours(0,0,0,0) - new Date(y,m-1,d)) / 86400000); }
+function esc(s){ return String(s??"").replace(/[&<>"]/g, c => ({"&":"&","<":"<",">":">","\"":"""}[c])); }
+function tone(a){ if (a.statut!=="ATT" && a.statut!=="E") return ""; const n=age(a.dateEntree); return n>=15?"late":n>=10?"warn":""; }
+function go(v, num){ view=v; selected=num||null; render(); }
+function card(a){
+  return `<a class="card" href="#${a.num}" onclick="go('fiche','${a.num}');return false"><div class="muted" style="font-size:13px"><span class="dot ${a.statut}"></span>${LABELS[a.statut]} <span class="${tone(a)} mono">${a.statut==="T"?"clos":age(a.dateEntree)+" j"}</span> <span style="float:right" class="mono">${a.num}</span></div><b>${esc(a.client)}</b><div class="muted">${esc(a.famille)} ${esc(a.marque)} ${esc(a.modele)}</div></a>`;
+}
+function table(rows){
+  return `<table><thead><tr><th>Statut</th><th>N°</th><th>Client</th><th>Matériel</th><th>Fournisseur</th><th>Âge</th><th>Demande</th></tr></thead><tbody>${rows.map(a=>`<tr class="click" onclick="go('fiche','${a.num}')"><td><span class="dot ${a.statut}"></span>${LABELS[a.statut]}</td><td class="mono">${a.num}</td><td><b>${esc(a.client)}</b></td><td class="muted">${esc(a.famille)} ${esc(a.marque)} ${esc(a.modele)}</td><td>${esc(a.fournisseur)}</td><td class="mono ${tone(a)}">${a.statut==="T"?"clos":age(a.dateEntree)+" j"}</td><td class="muted">${esc(a.demande)}</td></tr>`).join("")}</tbody></table>`;
+}
+function render(){
+  const nav = [["jour","Jour"],["affaires","Affaires"],["saisie","Saisie"],["calc","Calculs"]];
+  document.getElementById("side").innerHTML = `<div style="display:flex;gap:10px;align-items:center;padding:0 8px 12px"><svg width="32" height="32" viewBox="0 0 32 32"><polygon fill="#3a3270" points="16,3 29,29 3,29"/><polygon fill="#00a8d5" points="16,12 22.5,25 9.5,25"/></svg><div><b>Atelier D3E</b><div class="muted" style="font-size:12px">Bureau</div></div></div>` + nav.map(([id,l])=>`<button class="${view===id?"on":""}" onclick="go('${id}')">${l}</button>`).join("");
+  document.getElementById("tabs").innerHTML = nav.map(([id,l])=>`<button class="${view===id?"on":""}" onclick="go('${id}')">${l}</button>`).join("");
+  const main = document.getElementById("main");
+  if (view==="jour"){
+    const open = db.filter(a=>a.statut!=="T");
+    const late = open.filter(a=>(a.statut==="ATT"||a.statut==="E") && age(a.dateEntree)>=15);
+    main.innerHTML = `<p class="cyan mono" style="font-size:12px">Bureau · données d'exemple, rien du serveur</p><h1>Ce qui demande une action</h1><p class="muted">Sur un grand écran, la liste est un tableau. Sur le téléphone, des cartes.</p><div class="stats"><div class="panel"><span class="muted">En cours</span><b>${open.length}</b></div><div class="panel"><span class="muted">Plus de 15 j</span><b class="${late.length?"late":""}">${late.length}</b></div><div class="panel"><span class="muted">Terminées</span><b>${db.length-open.length}</b></div></div><h2>En retard</h2><div class="cards">${late.map(card).join("")||`<p class="muted">Rien au-delà de 15 jours.</p>`}</div>${table(late)}<h2 style="margin-top:28px">Toutes les ouvertes</h2><div class="cards">${open.map(card).join("")}</div>${table(open)}`;
+  } else if (view==="affaires"){
+    const rows = db.filter(a=>{
+      const hit = (a.client+" "+a.num+" "+a.marque+" "+a.demande).toLowerCase().includes(q.toLowerCase());
+      const st = filter==="all" || (filter==="open" ? a.statut!=="T" : a.statut===filter);
+      return hit && st;
+    }).sort((a,b)=>b.dateEntree.localeCompare(a.dateEntree));
+    main.innerHTML = `<h1>Affaires</h1><p class="muted">${rows.length} affichée(s)</p><input placeholder="Client, n°, marque…" value="${esc(q)}" oninput="q=this.value;render()"><div class="row" style="margin:10px 0">${["open","all","ATT","E","D","DN","R","T"].map(s=>`<button class="btn ${filter===s?"on":""}" onclick="filter='${s}';render()">${s==="open"?"En cours":s==="all"?"Toutes":LABELS[s]}</button>`).join("")}</div><div class="cards">${rows.map(card).join("")||`<p class="muted">Aucune affaire.</p>`}</div>${table(rows)}`;
+  } else if (view==="fiche"){
+    const a = db.find(x=>x.num===selected);
+    if (!a){ main.innerHTML = `<p>Affaire introuvable.</p>`; return; }
+    const steps = a.statut==="DN" || a.jalons.DN ? ["ATT","E","DN","T"] : ["ATT","E","D","R","T"];
+    main.innerHTML = `<button class="btn" onclick="go('affaires')">← Affaires</button><p class="cyan mono">${a.num}</p><h1>${esc(a.client)}</h1><p class="muted">${TYPES[a.typeDossier]} · ${esc(a.famille)} ${esc(a.marque)} ${esc(a.modele)} · ${esc(a.puissance||"")}</p>${a.alerte?`<p class="panel warn">${esc(a.alerte)}</p>`:""}<div class="row" style="margin:12px 0">${steps.map(s=>`<button class="btn ${a.statut===s?"on":""}" onclick="setStatut('${a.num}','${s}')">${LABELS[s]}<div class="mono muted" style="font-size:12px">${a.jalons[s]||"—"}</div></button>`).join("")}</div><p>${esc(a.demande)}</p><p class="muted">${esc(a.symptome||"")}</p><h2>Note</h2><textarea id="note" placeholder="Ce qui vient de se passer…"></textarea><p><button class="btn primary" onclick="addNote('${a.num}')">Ajouter la note</button></p><div class="list">${(a.notes||[]).map(n=>`<div class="panel"><span class="muted">${n.date}</span><div>${esc(n.texte)}</div></div>`).join("")}</div>`;
+  } else if (view==="saisie"){
+    main.innerHTML = `<h1>Nouvelle affaire</h1><p class="muted">Numéro aammjjNN, statut Attente.</p><form onsubmit="return createAff(event)" class="grid2"><label>Client<input name="client" required></label><label>Type<select name="type"><option>SAV</option><option>REE</option><option>RR</option></select></label><label>Famille<input name="famille" value="Moteur"></label><label>Marque<input name="marque"></label><label>Modèle<input name="modele"></label><label>Fournisseur<input name="fournisseur"></label><label style="grid-column:1/-1">Demande<textarea name="demande" required></textarea></label><div><button class="btn primary" type="submit">Créer</button></div></form>`;
+  } else {
+    main.innerHTML = `<h1>Calculs moteur</h1><p class="muted">Courant triphasé. 7,5 kW / 400 V / cos 0,84 / η 0,90 ≈ 14,3 A.</p><div class="grid2"><label>Puissance kW<input id="p" value="7,5"></label><label>Tension V<input id="u" value="400"></label><label>cos φ<input id="c" value="0,84"></label><label>Rendement<input id="e" value="0,90"></label></div><p><button class="btn primary" onclick="courant()">Calculer</button></p><p id="out" class="mono" style="font-size:2rem">—</p><p class="muted mono">I = P / (√3 × U × cos φ × η)</p>`;
+  }
+}
+function setStatut(num, st){ const a=db.find(x=>x.num===num); if(!a) return; a.statut=st; a.jalons=a.jalons||{}; if(!a.jalons[st]) a.jalons[st]=today(); save(); render(); }
+function addNote(num){ const t=document.getElementById("note").value.trim(); if(!t) return; const a=db.find(x=>x.num===num); a.notes=[{id:Math.random().toString(36).slice(2,8), date:today(), texte:t}, ...(a.notes||[])]; save(); render(); }
+function createAff(ev){ ev.preventDefault(); const f=ev.target; const d=today(); const prefix=d.slice(2,4)+d.slice(5,7)+d.slice(8,10); let seq=1; db.forEach(a=>{ if(a.num.startsWith(prefix)) seq=Math.max(seq, Number(a.num.slice(6))+1); }); const num=prefix+String(seq).padStart(2,"0"); db.unshift({num, client:f.client.value.trim(), typeDossier:f.type.value, famille:f.famille.value.trim(), marque:f.marque.value.trim(), modele:f.modele.value.trim(), fournisseur:f.fournisseur.value.trim()||f.marque.value.trim(), demande:f.demande.value.trim(), statut:"ATT", dateEntree:d, jalons:{ATT:d}, notes:[], relances:[], interlocuteur:"", puissance:"", symptome:"", alerte:""}); save(); go("fiche", num); return false; }
+function courant(){ const n=v=>Number(String(v).replace(",",".").replace(/\s/g,"")); const P=n(document.getElementById("p").value), U=n(document.getElementById("u").value), c=n(document.getElementById("c").value), e=n(document.getElementById("e").value); const i=(P*1000)/(Math.sqrt(3)*U*c*e); document.getElementById("out").textContent = (Number.isFinite(i)?i.toLocaleString("fr-FR",{maximumFractionDigits:1}):"—")+" A"; }
+render();
+</script>
+</body>
+</html>
